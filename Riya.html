@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Riya, Be My Valentine</title>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --card: #17181f;
+    --text: #ffffff;
+    --accent: #ff3b3b; /* YES button red */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background:
+      radial-gradient(1000px 600px at 10% -10%, #ff6b6b22, transparent 60%),
+      radial-gradient(1000px 600px at 90% 110%, #ff3b3b22, transparent 60%),
+      var(--bg);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+  }
+  .card {
+    position: relative;
+    width: min(680px, 92vw);
+    padding: 2.2rem 2rem 3rem;
+    background: linear-gradient(180deg, #1e1f27 0%, #14151b 100%);
+    border: 1px solid #2a2c36;
+    border-radius: 18px;
+    box-shadow: 0 10px 30px #0008, inset 0 1px 0 #ffffff0f;
+    text-align: center;
+    overflow: hidden;
+  }
+  h1 {
+    margin: 0 0 0.4rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    font-size: clamp(1.4rem, 2vw + 1rem, 2.1rem);
+  }
+  p.lead {
+    margin: 0 0 1.4rem;
+    opacity: 0.85;
+    font-size: clamp(1rem, 1.2vw + 0.6rem, 1.15rem);
+  }
+  .btn-row {
+    position: relative;
+    margin-top: 1.2rem;
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    align-items: center;
+    min-height: 76px; /* space for the moving NO */
+    flex-wrap: wrap;
+  }
+  button {
+    border: none;
+    padding: 0.9rem 1.3rem;
+    font-size: 1.05rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.08s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
+    user-select: none;
+    will-change: transform, left, top;
+  }
+  .btn-yes {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 8px 18px #ff3b3b44, 0 2px 0 #a4161640 inset;
+  }
+  .btn-yes:hover { transform: translateY(-1px) scale(1.02); }
+  .btn-yes:active { transform: translateY(1px) scale(0.98); }
+
+  /* The evasive NO button is absolutely positioned inside the row */
+  .btn-no {
+    position: absolute;
+    background: #ffffff;  /* NO in white */
+    color: #111;
+    box-shadow: 0 8px 18px #ffffff22;
+    top: 0;
+    left: 60%;
+  }
+
+  .result {
+    margin-top: 1.6rem;
+    font-size: clamp(1.1rem, 1.4vw + 0.7rem, 1.4rem);
+    font-weight: 700;
+    color: #ffb3b3;
+    min-height: 1.5em;
+  }
+
+  /* floating hearts container */
+  .hearts {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .footer-note {
+    margin-top: 1.2rem;
+    font-size: 0.9rem;
+    opacity: 0.65;
+  }
+</style>
+</head>
+<body>
+  <main class="card" aria-live="polite">
+    <h1>Riya, will you be my Valentine?</h1>
+    <p class="lead">Two choices. One destiny. Choose wisely. 😉</p>
+
+    <div class="btn-row" id="arena">
+      <button class="btn-yes" id="yesBtn" aria-label="Yes, be your Valentine">YES</button>
+      <button class="btn-no" id="noBtn" aria-label="No (but you can't catch me)">no</button>
+    </div>
+
+    <div class="result" id="result"></div>
+    <div class="hearts" id="hearts"></div>
+
+    <div class="footer-note">Made with ❤️ by Harsh</div>
+  </main>
+
+<script>
+(function () {
+  const arena = document.getElementById('arena');
+  const noBtn = document.getElementById('noBtn');
+  const yesBtn = document.getElementById('yesBtn');
+  const result = document.getElementById('result');
+  const heartsLayer = document.getElementById('hearts');
+
+  // Ensure NO is never clickable by intercepting pointer events
+  noBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+
+  // Move NO away when the pointer approaches or enters
+  const repelRadius = 120; // px distance to start dodging
+  let moving = false;
+
+  function randomPosWithinArena(btn) {
+    const aRect = arena.getBoundingClientRect();
+    const bRect = btn.getBoundingClientRect();
+    const maxLeft = aRect.width - bRect.width;
+    const maxTop  = aRect.height - bRect.height;
+
+    const left = Math.max(0, Math.min(maxLeft, Math.random() * maxLeft));
+    const top  = Math.max(0, Math.min(maxTop, Math.random() * maxTop));
+
+    btn.style.left = left + 'px';
+    btn.style.top  = top + 'px';
+  }
+
+  function moveNoAwayFrom(x, y) {
+    if (moving) return;
+    moving = true;
+
+    const aRect = arena.getBoundingClientRect();
+    const bRect = noBtn.getBoundingClientRect();
+
+    const bx = bRect.left + bRect.width / 2;
+    const by = bRect.top  + bRect.height / 2;
+
+    const dx = bx - x;
+    const dy = by - y;
+    const dist = Math.hypot(dx, dy) || 1;
+
+    const pushDist = Math.max(repelRadius - dist, 40); // at least a small hop
+    const ux = dx / dist, uy = dy / dist;
+
+    let targetLeft = (bRect.left - aRect.left) + ux * pushDist;
+    let targetTop  = (bRect.top  - aRect.top ) + uy * pushDist;
+
+    const maxLeft = aRect.width - bRect.width;
+    const maxTop  = aRect.height - bRect.height;
+
+    const clampedLeft = Math.max(0, Math.min(maxLeft, targetLeft));
+    const clampedTop  = Math.max(0, Math.min(maxTop, targetTop));
+
+    const delta = Math.hypot(clampedLeft - (bRect.left - aRect.left), clampedTop - (bRect.top - aRect.top));
+    if (delta < 20) {
+      randomPosWithinArena(noBtn);
+    } else {
+      noBtn.style.left = clampedLeft + 'px';
+      noBtn.style.top  = clampedTop  + 'px';
+    }
+
+    noBtn.style.transition = 'left 80ms ease, top 80ms ease, transform 80ms ease';
+    noBtn.style.transform = 'scale(1.02)';
+    setTimeout(() => { noBtn.style.transform = 'scale(1)'; moving = false; }, 90);
+  }
+
+  arena.addEventListener('mousemove', (e) => {
+    const { clientX: x, clientY: y } = e;
+    const b = noBtn.getBoundingClientRect();
+    const cx = b.left + b.width / 2;
+    const cy = b.top  + b.height / 2;
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < repelRadius + 30) moveNoAwayFrom(x, y);
+  });
+
+  noBtn.addEventListener('mouseenter', (e) => {
+    moveNoAwayFrom(e.clientX, e.clientY);
+  });
+
+  // Prevent keyboard selection/activation of NO as well
+  noBtn.tabIndex = 0;
+  noBtn.addEventListener('focus', () => {
+    randomPosWithinArena(noBtn);
+    yesBtn.focus();
+  });
+  noBtn.addEventListener('keydown', (e) => {
+    e.preventDefault();
+  });
+
+  // YES click behavior
+  yesBtn.addEventListener('click', () => {
+    result.textContent = 'BEST decision ever 💖💖💖 You just made my heart very, very happy 💕💘✨';
+    burstHearts();
+  });
+
+  // Create floating hearts animation
+  function burstHearts() {
+    const count = 18;
+    for (let i = 0; i < count; i++) {
+      const span = document.createElement('span');
+      span.textContent = ['❤️','💖','💘','💕','💞'][Math.floor(Math.random() * 5)];
+      span.style.position = 'absolute';
+      span.style.left = (Math.random() * 80 + 10) + '%';
+      span.style.bottom = '-10%';
+      span.style.fontSize = (Math.random() * 22 + 16) + 'px';
+      span.style.opacity = '0';
+      span.style.transform = 'translateY(0) scale(0.8)';
+
+      const duration = Math.random() * 1200 + 1200; // 1.2s–2.4s
+      const delay = Math.random() * 200;
+
+      heartsLayer.appendChild(span);
+
+      setTimeout(() => {
+        span.style.transition = `transform ${duration}ms ease-out, opacity ${duration}ms ease-in`;
+        span.style.opacity = '1';
+        span.style.transform = `translateY(-110vh) scale(${1 + Math.random()*0.6})`;
+      }, delay);
+
+      setTimeout(() => {
+        span.remove();
+      }, duration + delay + 100);
+    }
+  }
+
+  window.addEventListener('load', () => {
+    randomPosWithinArena(noBtn);
+  });
+
+  window.addEventListener('resize', () => {
+    randomPosWithinArena(noBtn);
+  });
+})();
+</script>
+</body>
+</html>
